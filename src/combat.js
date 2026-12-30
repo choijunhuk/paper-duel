@@ -26,6 +26,11 @@ export function newFight({ seed, deck, hp, maxHp, tools = [], foes, level = 0 })
   const s = { rng: seed | 0, uid: 1, turn: 0, hp, maxHp, block: 0, hands: 0, free: {}, row: [], draw: deck.map(sheet), gone: [], torn: [], tools: [...tools], level, foes: [], aim: 0, over: null };
   shuffle(s, s.draw); s.foes = foes.map((k) => foe(s, k)); morning(s, tool(s, "box") ? 2 : 0); return s;
 }
+/** 맨 처음 싸움: 두 번만 접으면 색이 이어지게 종이를 바꿔 놓고, 적은 때리기부터 한다. 뽑을 더미와 맞바꾸므로 종이는 그대로다 */
+export function firstHand(s, want = "rbbg") {
+  [...want].forEach((c, i) => { const it = s.row[i]; if (!it || it.sheets[0].c === c) return; const j = s.row.findIndex((w, k) => k > i && w.sheets[0].c === c), k = s.draw.findIndex((q) => q.c === c); if (j > 0) [s.row[i], s.row[j]] = [s.row[j], s.row[i]]; else if (k >= 0) [it.sheets[0], s.draw[k]] = [s.draw[k], it.sheets[0]]; });
+  for (const f of s.foes) { f.at = 0; f.plan = plan(s, f); } return s;
+}
 function foe(s, kind) {
   const d = FOES[kind], [lo, hi] = d.hp, l = s.level, hp = Math.round((lo + dice(s, hi - lo + 1)) * (1 + (l > 0 ? .1 : 0) + (l > 4 ? .1 : 0) + (d.boss && l > 7 ? .15 : 0)));
   return { uid: s.uid++, kind, hp, maxHp: hp, block: 0, rage: (l > 1 ? 1 : 0) + (l > 5 ? 1 : 0), at: d.boss ? 0 : dice(s, d.script.length), plan: [] };
@@ -126,6 +131,6 @@ function evening(s, ev, dusk) {
 }
 /** 이대로 턴을 끝내면 어떻게 되는지 */
 export function forecast(s) {
-  const ev = [], z = play(s, { t: "end", dusk: true }, ev), deal = new Map(); let take = 0; for (const e of ev) { if (e.t === "hurt") deal.set(e.foe, (deal.get(e.foe) ?? 0) + e.n); if (e.t === "hit") take += e.n; }
-  return { deal, take, over: z.over, acts: ev.filter((e) => e.t === "act"), after: z };
+  const ev = [], z = play(s, { t: "end", dusk: true }, ev), deal = new Map(); let take = 0, block = 0; for (const e of ev) { if (e.t === "block") block += e.n; if (e.t === "hurt") deal.set(e.foe, (deal.get(e.foe) ?? 0) + e.n); if (e.t === "hit") take += e.n; }
+  return { deal, take, block, over: z.over, acts: ev.filter((e) => e.t === "act"), after: z };
 }

@@ -1,12 +1,12 @@
 // 한 판의 흐름: 갈림길 지도, 종이 고르기, 가게, 쉼터, 일. 화면을 모른다
-import { next, dice, shuffle, newFight } from "./combat.js";
+import { next, dice, shuffle, newFight, firstHand } from "./combat.js";
 import { PACKS, TOOLS, PATTERNS, FOES } from "./data.js";
 
 export const STEPS = 5; // 장마다 걸음 수. 마지막은 우두머리
 const KIND = ["fight", "mix", "mix", "shop"];
-export function newRun(seed, level = 0) {
+export function newRun(seed, level = 0, first = false) {
   const r = { v: 1, rng: seed | 0, seed, level, act: 0, step: -1, spot: 0, hp: 60 - (level > 6 ? 8 : 0), maxHp: 60 - (level > 6 ? 8 : 0), coin: 40, deck: [], tools: [], ids: 1, map: null, phase: "map", fight: null, offer: null, stats: { fights: 0, turns: 0, folds: 0, best: 0 } };
-  for (const c of "rrrrbbbbgggyyy") add(r, { c }); if (level > 2) add(r, { c: "n" }); r.map = makeMap(r); return r;
+  for (const c of "rrrrbbbbgggyyy") add(r, { c }); if (level > 2) add(r, { c: "n" }); r.map = makeMap(r); if (first) r.first = true; return r;
 }
 export const add = (r, q) => r.deck.push({ id: r.ids++, c: q.c, p: q.p ?? null });
 
@@ -29,7 +29,7 @@ const heal = (r, n) => { r.hp = Math.min(r.maxHp, r.hp + n); };
 /** 지도에서 다음 곳으로 간다 */
 export function go(r, i) {
   if (!roads(r).includes(i)) return false; r.step++; r.spot = i; const k = r.map[r.step][i].k, p = PACKS[r.act]; r.offer = null;
-  if (/fight|hard|boss/.test(k)) { const set = k === "boss" ? [p.boss] : k === "hard" ? p.hard : r.step === 0 ? p.easy : p.normal, foes = set[dice(r, set.length)]; r.phase = "fight"; r.kind = k; r.fight = newFight({ seed: dice(r, 2 ** 31), deck: r.deck, hp: r.hp, maxHp: r.maxHp, tools: r.tools, foes, level: r.level }); }
+  if (/fight|hard|boss/.test(k)) { const set = k === "boss" ? [p.boss] : k === "hard" ? p.hard : r.step === 0 ? p.easy : p.normal, lead = r.first && r.act === 0 && r.step === 0, foes = lead ? p.easy[0] : set[dice(r, set.length)]; r.phase = "fight"; r.kind = k; r.fight = newFight({ seed: dice(r, 2 ** 31), deck: r.deck, hp: r.hp, maxHp: r.maxHp, tools: r.tools, foes, level: r.level }); if (lead) firstHand(r.fight); }
   else if (k === "shop") { r.phase = "shop"; r.offer = { papers: papers(r, 4, .75).map((q) => ({ ...q, cost: q.p ? 45 + dice(r, 11) : 25 })), tools: someTool(r, 2).map((t) => ({ t, cost: 95 + dice(r, 21) })), cut: 40 }; }
   else if (k === "rest") { r.phase = "rest"; r.offer = { heal: Math.round(r.maxHp * (r.level > 3 ? .25 : .35)) }; }
   else { r.phase = "event"; r.offer = { e: dice(r, EVENTS.length) }; }

@@ -4,13 +4,14 @@ import { flat, form, power, outer, inner, tier } from "./combat.js";
 const tail = (w) => (w.charCodeAt(w.length - 1) - 0xAC00) % 28; export const josa = (w, a, b) => w + (tail(w) ? a : b);
 export const ICON = { hit: "M12 2.5l3 7.2 7 .8-5.3 4.7 1.6 7.3L12 18.6 5.7 22.5l1.6-7.3L2 10.5l7-.8z", block: "M12 2.5l8.5 3v6.5c0 5-3.5 8.3-8.5 10-5-1.7-8.5-5-8.5-10V5.5z", fire: "M12.5 1.5c1 4.5 6.5 7 6.5 13a7 7 0 01-14 0c0-3 1.5-5 3-6.5.3 2 1 3 2.2 3.5C9.7 8 10.5 4 12.5 1.5z", wet: "M12 2c4 5.5 7 9 7 13a7 7 0 01-14 0c0-4 3-7.5 7-13z", crush: "M4 3l6 7-3 4 7 7M14 3l-2 6 8 3-4 9", wind: "M2 9h12a3 3 0 10-3-3M2 14h16a3 3 0 11-3 3M2 19h7", junk: "M5 6l7-3 7 4 1 8-6 6-8-1-3-7z", guard: "M12 2.5l8.5 3v6.5c0 5-3.5 8.3-8.5 10-5-1.7-8.5-5-8.5-10V5.5z", rage: "M12 21V6M5 12l7-8 7 8", heal: "M12 4v16M4 12h16", help: "M4 12h13M12 6l6 6-6 6" };
 const LINE = new Set(["crush", "wind", "rage", "heal", "help"]); export const icon = (k) => `<svg viewBox="0 0 24 24" class="ic ${k}${LINE.has(k) ? " ln" : ""}" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
+export const CREASED = ["", "종이가 찢어지기 직전이다", "많이 구겨졌다", "조금 구겨졌다", "아직 빳빳하다"];
 export const DOES = { r: "앞을 때린다", b: "막는다", g: "모두를 때린다", y: "오른쪽 것을 돕는다", n: "아무 일도 하지 않는다" };
 const effect = (it) => { const n = power(it), c = outer(it).c, t = tier(it); return c === "r" ? `겨눈 적에게 피해 ${n}` : c === "b" ? `막기 ${n}${t === 1 ? ", 이어서 막기의 절반만큼 때린다" : t === 2 ? ", 이어서 막기만큼 때린다" : ""}` : c === "g" ? `적 모두에게 피해 ${n}` : c === "y" ? (t === 0 ? `오른쪽 것의 힘 +${n}` : t === 1 ? `오른쪽 것이 한 번 더 움직이고 힘 +${Math.round(n / 2)}` : "오른쪽 모두가 한 번 더 움직인다") : "아무 일도 하지 않는다"; };
 export const name = (it) => (flat(it) ? `${outer(it).p ? `${PATTERNS[outer(it).p].name} ` : ""}${COLORS[outer(it).c]}${outer(it).c === "n" ? "" : " 종이"}` : form(it)[1]);
 /** 종이나 접힌 것 하나를 설명하는 줄들 */
 export function about(it) {
   const o = [], pats = it.sheets.filter((q) => q.p); if (flat(it)) { const c = outer(it).c; o.push(c === "n" ? "색이 없어 이어지지 않는다. 버리면 사라진다." : `겉에 두면 ${DOES[c]}.`); if (c === "r") o.push("속에 넣으면 힘 +2."); if (c === "b") o.push("속에 넣으면 움직일 때마다 막기 +3."); if (c === "g") o.push("속에 넣으면 접을 때 버팀이 줄지 않는다."); if (c === "y") o.push("속에 넣으면 한 장 뽑는다."); }
-  else { o.push(`${effect(it)}.`); const under = it.sheets.slice(1), blue = under.filter((q) => q.c === "b").length; if (blue) o.push(`움직일 때마다 막기 +${blue * 3}.`); o.push(`겉 ${COLORS[outer(it).c]}, 속 ${COLORS[inner(it).c]}. 버팀 ${it.left}.`); }
+  else { o.push(`${effect(it)}.`); const under = it.sheets.slice(1), blue = under.filter((q) => q.c === "b").length; if (blue) o.push(`움직일 때마다 막기 +${blue * 3}.`); o.push(`겉 ${COLORS[outer(it).c]}, 속 ${COLORS[inner(it).c]}. ${CREASED[Math.min(4, it.left)]}.`); }
   for (const q of pats) o.push(`${PATTERNS[q.p].name}: ${PATTERNS[q.p].text}.`); if (it.fire) o.push("불붙음: 힘이 반 더 세지만 턴마다 버팀이 1 더 줄고, 오른쪽으로 번진다."); if (it.wet) o.push("젖음: 마를 때까지 접거나 펼 수 없고 힘이 절반이다."); if (!flat(it) && it.left === 1) o.push("이번에 움직이면 한 번 더 움직이고 찢어진다."); return o;
 }
 /** 적이 할 일 */

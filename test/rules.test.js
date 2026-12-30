@@ -59,3 +59,7 @@ test("종이접기는 진짜다: 접는 내내 면의 길이가 그대로고, �
     const o = clip.pose(1); let gap = 0; for (const g of clip.twin) for (const a of g) for (const b of g) gap = Math.max(gap, dist(o, a, b)); assert.ok(gap < (CUT[k] ?? .18), `${k} ${gap}`);
   } assert.deepEqual(put([1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, 3], 0, 0), [1, 2, 3]);
 });
+test("맨 처음 싸움은 두 번 접으면 색이 이어지고, 종이는 늘거나 줄지 않는다", () => {
+  for (let i = 0; i < 80; i++) { const r = newRun(i * 131 + 5, 0, true); go(r, i % 2); const s = r.fight, all = [...s.row.flatMap((q) => q.sheets), ...s.draw]; assert.equal(s.row.map((q) => q.sheets[0].c).join(""), "rbbg"); assert.deepEqual(all.map((q) => q.id).sort((a, b) => a - b), r.deck.map((q) => q.id)); assert.ok(s.foes.every((f) => f.plan.every((p) => p.t === "hit")));
+    const z = play(play(s, { t: "fold", i: 0, over: "L" }), { t: "fold", i: 1, over: "L" }); assert.ok(chain(z)[1] > 0); assert.ok(sound(JSON.parse(JSON.stringify(r)))); }
+});
