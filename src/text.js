@@ -1,0 +1,21 @@
+// 화면에 쓰는 말
+import { COLORS, PATTERNS } from "./data.js";
+import { flat, form, power, outer, inner, tier } from "./combat.js";
+const tail = (w) => (w.charCodeAt(w.length - 1) - 0xAC00) % 28; export const josa = (w, a, b) => w + (tail(w) ? a : b);
+export const ICON = { hit: "M12 2.5l3 7.2 7 .8-5.3 4.7 1.6 7.3L12 18.6 5.7 22.5l1.6-7.3L2 10.5l7-.8z", block: "M12 2.5l8.5 3v6.5c0 5-3.5 8.3-8.5 10-5-1.7-8.5-5-8.5-10V5.5z", fire: "M12.5 1.5c1 4.5 6.5 7 6.5 13a7 7 0 01-14 0c0-3 1.5-5 3-6.5.3 2 1 3 2.2 3.5C9.7 8 10.5 4 12.5 1.5z", wet: "M12 2c4 5.5 7 9 7 13a7 7 0 01-14 0c0-4 3-7.5 7-13z", crush: "M4 3l6 7-3 4 7 7M14 3l-2 6 8 3-4 9", wind: "M2 9h12a3 3 0 10-3-3M2 14h16a3 3 0 11-3 3M2 19h7", junk: "M5 6l7-3 7 4 1 8-6 6-8-1-3-7z", guard: "M12 2.5l8.5 3v6.5c0 5-3.5 8.3-8.5 10-5-1.7-8.5-5-8.5-10V5.5z", rage: "M12 21V6M5 12l7-8 7 8", heal: "M12 4v16M4 12h16", help: "M4 12h13M12 6l6 6-6 6" };
+const LINE = new Set(["crush", "wind", "rage", "heal", "help"]); export const icon = (k) => `<svg viewBox="0 0 24 24" class="ic ${k}${LINE.has(k) ? " ln" : ""}" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
+export const DOES = { r: "앞을 때린다", b: "막는다", g: "모두를 때린다", y: "오른쪽 것을 돕는다", n: "아무 일도 하지 않는다" };
+const effect = (it) => { const n = power(it), c = outer(it).c, t = tier(it); return c === "r" ? `겨눈 적에게 피해 ${n}` : c === "b" ? `막기 ${n}${t === 1 ? ", 이어서 막기의 절반만큼 때린다" : t === 2 ? ", 이어서 막기만큼 때린다" : ""}` : c === "g" ? `적 모두에게 피해 ${n}` : c === "y" ? (t === 0 ? `오른쪽 것의 힘 +${n}` : t === 1 ? `오른쪽 것이 한 번 더 움직이고 힘 +${Math.round(n / 2)}` : "오른쪽 모두가 한 번 더 움직인다") : "아무 일도 하지 않는다"; };
+export const name = (it) => (flat(it) ? `${outer(it).p ? `${PATTERNS[outer(it).p].name} ` : ""}${COLORS[outer(it).c]}${outer(it).c === "n" ? "" : " 종이"}` : form(it)[1]);
+/** 종이나 접힌 것 하나를 설명하는 줄들 */
+export function about(it) {
+  const o = [], pats = it.sheets.filter((q) => q.p); if (flat(it)) { const c = outer(it).c; o.push(c === "n" ? "색이 없어 이어지지 않는다. 버리면 사라진다." : `겉에 두면 ${DOES[c]}.`); if (c === "r") o.push("속에 넣으면 힘 +2."); if (c === "b") o.push("속에 넣으면 움직일 때마다 막기 +3."); if (c === "g") o.push("속에 넣으면 접을 때 버팀이 줄지 않는다."); if (c === "y") o.push("속에 넣으면 한 장 뽑는다."); }
+  else { o.push(`${effect(it)}.`); const under = it.sheets.slice(1), blue = under.filter((q) => q.c === "b").length; if (blue) o.push(`움직일 때마다 막기 +${blue * 3}.`); o.push(`겉 ${COLORS[outer(it).c]}, 속 ${COLORS[inner(it).c]}. 버팀 ${it.left}.`); }
+  for (const q of pats) o.push(`${PATTERNS[q.p].name}: ${PATTERNS[q.p].text}.`); if (it.fire) o.push("불붙음: 힘이 반 더 세지만 턴마다 버팀이 1 더 줄고, 오른쪽으로 번진다."); if (it.wet) o.push("젖음: 마를 때까지 접거나 펼 수 없고 힘이 절반이다."); if (!flat(it) && it.left === 1) o.push("이번에 움직이면 한 번 더 움직이고 찢어진다."); return o;
+}
+/** 적이 할 일 */
+export const planText = (m) => ({ hit: () => `피해 ${m.n}${m.k > 1 ? `씩 ${m.k}번` : ""}`, fire: () => `표시한 칸 ${m.cells.length}곳에 불을 붙인다`, wet: () => `표시한 칸 ${m.cells.length}곳을 적신다`, crush: () => `표시한 칸 ${m.cells.length}곳의 버팀 -${m.k}`, wind: () => "바람으로 줄의 순서를 거꾸로 뒤집는다", junk: () => `헌 종이 ${m.n}장을 줄에 끼워 넣는다`, guard: () => `막기 ${m.n}`, rage: () => `힘 +${m.n}`, heal: () => `체력 ${m.n} 회복` })[m.t]();
+
+const T = { glue: "M8 9h8v11H8zM10 9V6l2-3 2 3v3M8 13h8", ruler: "M3 15L15 3l6 6L9 21zM7 11l2 2M10 8l3 3M13 5l2 2", scissors: "M6 4l12 14M18 4L6 18M6 20a2 2 0 100-4 2 2 0 000 4zM18 20a2 2 0 100-4 2 2 0 000 4z", ink: "M6 10h12v10H6zM9 10V6h6v4M9 15h6", press: "M7 3h10v18l-5-4-5 4z", folder: "M4 18L16 4l4 3L8 20z", lamp: "M12 21V9M8 21h8M12 9c-3-1-2-5 0-7 2 2 3 6 0 7z", blotter: "M4 14a8 6 0 0116 0zM12 8V4M9 4h6", candle: "M9 10h6v11H9zM12 10V7M12 7c-2-1-1-3 0-4 1 1 2 3 0 4z", thread: "M7 4h10M7 20h10M9 4v16M15 4v16M9 8l6 2M9 12l6 2M9 16l6 2", clip: "M4 18L12 5l8 13zM9 18v-3h6v3", awl: "M12 21V10M9 3h6v7H9z", weight: "M5 20h14l-2-9H7zM10 11V7h4v4", brush: "M14 3l7 7-8 6-5-5zM8 11l-5 10 10-5", box: "M4 9l8-4 8 4v10l-8 3-8-3zM4 9l8 4 8-4M12 13v9", stamp: "M9 4h6l-1 8h4v5H6v-5h4zM5 21h14", basket: "M5 8h14l-2 13H7zM8 8l2-4h4l2 4M10 12v5M14 12v5", compass: "M12 3v3M12 6L6 21M12 6l6 15M8 15h8" };
+export const toolIcon = (t) => `<svg viewBox="0 0 24 24" class="ic ln" aria-hidden="true"><path d="${T[t]}"/></svg>`;
+export const mix = { r: ["겨눈 적을 때린다", "겨눈 적을 때린다", "겨눈 적을 크게 때린다"], b: ["막는다", "막고, 막기의 절반만큼 때린다", "막고, 막기만큼 때린다"], g: ["적 모두를 때린다", "적 모두를 때린다", "적 모두를 크게 때린다"], y: ["오른쪽 것의 힘을 올린다", "오른쪽 것이 한 번 더 움직인다", "오른쪽 모두가 한 번 더 움직인다"] };

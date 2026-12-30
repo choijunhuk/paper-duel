@@ -1,0 +1,54 @@
+// 종이, 접힌 것, 도구, 적의 표. 규칙은 combat.js, 화면은 game.js에 있다
+export const COLORS = { r: "빨강", b: "파랑", g: "초록", y: "노랑", n: "헌 종이" };
+/** 겉색과 종이 장수(두 장, 세 장, 네 장부터)로 무엇이 되는지 정해진다 */
+export const FORMS = {
+  r: [["star", "표창"], ["fox", "여우"], ["dragon", "용"]],
+  b: [["boat", "배"], ["helmet", "투구"], ["whale", "고래"]],
+  g: [["frog", "개구리"], ["butterfly", "나비"], ["lotus", "연꽃"]],
+  y: [["plane", "비행기"], ["crane", "학"], ["phoenix", "봉황"]],
+  n: [["ball", "종이 뭉치"], ["ball", "종이 뭉치"], ["ball", "종이 뭉치"]],
+};
+export const POWER = { r: [6, 12, 22], b: [5, 11, 20], g: [3, 6, 11], y: [5, 10, 14], n: [0, 0, 0] };
+export const PATTERNS = {
+  gold: { name: "금박", text: "힘 +3" }, tough: { name: "한지", text: "버팀 +2" }, thin: { name: "습자지", text: "접는 데 손이 들지 않음" }, rainbow: { name: "색동", text: "어느 색과도 이어짐" },
+  wave: { name: "물결", text: "움직일 때마다 막기 +3" }, star: { name: "별무늬", text: "접을 때 한 장 뽑음" }, spark: { name: "불꽃", text: "찢어질 때 한 번 더 움직임" }, thorn: { name: "가시", text: "움직일 때마다 모두에게 피해 2" },
+};
+export const TOOLS = {
+  glue: { name: "풀", text: "처음 끊긴 이음 하나를 이어 준다" }, ruler: { name: "자", text: "턴마다 손 없이 자리를 한 번 더 바꾼다" }, scissors: { name: "가위", text: "턴마다 처음 버린 종이 대신 한 장 뽑는다" }, ink: { name: "먹", text: "맨 왼쪽 것의 힘 +4" },
+  press: { name: "책갈피", text: "새로 뽑은 종이의 버팀 +1" }, folder: { name: "뼈칼", text: "턴마다 첫 접기에 손이 들지 않는다" }, lamp: { name: "긴 심지", text: "최대 체력 +12, 지금 체력도 +12" }, blotter: { name: "압지", text: "종이가 젖지 않는다" },
+  candle: { name: "초", text: "불붙은 것의 힘이 두 배가 된다" }, thread: { name: "실", text: "이음 하나마다 막기 +2" }, clip: { name: "집게", text: "마지막 것의 버팀이 줄지 않는다" }, awl: { name: "송곳", text: "막기를 뚫고 때린다" },
+  weight: { name: "문진", text: "바람에 줄이 흐트러지지 않는다" }, brush: { name: "붓", text: "펼칠 때마다 막기 +4" }, box: { name: "종이함", text: "싸움을 시작할 때 두 장 더 뽑는다" }, stamp: { name: "도장", text: "세 장 이상으로 접을 때마다 적 모두에게 피해 5" },
+  basket: { name: "휴지통", text: "찢어질 때마다 체력 1 회복" }, compass: { name: "컴퍼스", text: "넷 이상 이어지면 마지막 것이 한 번 더 움직인다" },
+};
+// 적이 할 일: hit [피해, 번], fire/wet/crush [칸 수, 세기], wind, junk [장], guard [막기], rage [힘], heal [회복]
+const H = (n, k = 1) => ["hit", n, k], F = (n) => ["fire", n], W = (n) => ["wet", n], C = (n, k = 1) => ["crush", n, k], J = (n) => ["junk", n], G = (n) => ["guard", n], R = (n) => ["rage", n], WIND = ["wind"], L = (n) => ["heal", n];
+export const FOES = {
+  mouse: { name: "종이쥐", hp: [36, 43], script: [[H(5)], [C(1), H(3)], [H(6)]] },
+  snail: { name: "달팽이", hp: [74, 83], script: [[W(2), H(4)], [H(7)], [G(8), H(4)]] },
+  moth: { name: "불나방", hp: [59, 70], script: [[F(1), H(3)], [H(3, 2)], [H(7)]] },
+  pinwheel: { name: "바람개비", hp: [78, 90], script: [[WIND, H(4)], [H(8)], [R(1), H(4)]] },
+  scissorbug: { name: "가위벌레", hp: [168, 183], script: [[C(2, 1), H(6)], [H(12)], [G(8), R(2)], [H(6, 2)]] },
+  crow: { name: "까마귀", hp: [256, 256], boss: true, script: [[WIND, H(7)], [H(5, 2)], [J(2), G(8)], [H(14)], [R(2), F(1)]] },
+  snake: { name: "종이뱀", hp: [137, 154], script: [[H(4, 3)], [J(1), H(7)], [H(14)]] },
+  lantern: { name: "불등", hp: [125, 143], script: [[F(2)], [H(13)], [F(1), H(9)]] },
+  octopus: { name: "먹물 문어", hp: [161, 179], script: [[W(3), H(7)], [H(5, 3)], [G(12), W(1)]] },
+  wolf: { name: "늑대", hp: [95, 106], script: [[H(9)], [R(2), H(4)], [H(5, 2)]] },
+  owl: { name: "부엉이", hp: [314, 330], script: [[W(2), F(1)], [H(10, 2)], [WIND, H(12)], [R(2), G(14)]] },
+  tiger: { name: "종이 호랑이", hp: [480, 480], boss: true, script: [[H(11, 2)], [R(2), G(14)], [C(2, 2), H(12)], [F(2), H(12)], [H(26)]] },
+  spider: { name: "거미", hp: [200, 225], script: [[C(2, 1), H(10)], [W(2), H(13)], [H(7, 3)]] },
+  bat: { name: "박쥐", hp: [119, 136], script: [[H(8, 2)], [WIND, H(9)], [H(7), L(8)]] },
+  horse: { name: "종이 말", hp: [248, 272], script: [[R(2), G(12)], [H(19)], [H(10, 2)]] },
+  toad: { name: "두꺼비", hp: [454, 484], script: [[J(2), H(13)], [W(4), H(11)], [H(31)], [R(3), G(18)]] },
+  blank1: { name: "백지: 까마귀", hp: [207, 207], boss: true, next: "blank2", script: [[WIND, H(11)], [H(9, 2)], [J(2), H(9)], [H(22)]] },
+  blank2: { name: "백지: 호랑이", hp: [242, 242], boss: true, next: "blank3", script: [[C(2, 1), H(13)], [H(13, 2)], [F(2), G(14)], [H(30)]] },
+  blank3: { name: "백지: 용", hp: [290, 290], boss: true, script: [[F(2), H(16)], [H(10, 3)], [W(3), H(16)], [R(3), H(13)], [H(37)]] },
+};
+/** 장마다 나오는 무리. easy는 첫 걸음, hard는 센 싸움 */
+export const PACKS = [
+  { easy: [["mouse", "mouse"], ["snail"], ["moth"]], normal: [["mouse", "moth"], ["pinwheel", "mouse"], ["snail", "mouse"], ["mouse", "mouse", "mouse"]], hard: [["scissorbug"], ["pinwheel", "moth", "mouse"]], boss: ["crow"] },
+  { easy: [["snake"], ["lantern"], ["wolf", "mouse"]], normal: [["wolf", "wolf"], ["octopus", "moth"], ["snake", "lantern"], ["lantern", "pinwheel"]], hard: [["owl"], ["wolf", "wolf", "lantern"]], boss: ["tiger"] },
+  { easy: [["spider"], ["bat", "bat"], ["horse"]], normal: [["horse", "bat"], ["spider", "bat"], ["octopus", "spider"], ["bat", "bat", "lantern"]], hard: [["toad"], ["horse", "horse"]], boss: ["blank1"] },
+];
+export const CHAPTERS = ["책상 숲", "서랍 바다", "백지 산"];
+/** 이기면 열리는 어려운 단계. 아래 단계의 것이 모두 쌓인다 */
+export const LEVELS = ["보통", "적의 체력 +10%", "적의 힘 +1", "헌 종이 한 장을 가지고 시작한다", "쉴 때 덜 회복한다", "적의 체력 +10%", "적의 힘 +1", "최대 체력 -8", "우두머리의 체력 +15%"];

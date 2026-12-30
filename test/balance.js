@@ -1,0 +1,7 @@
+// npm run balance [판 수] [단계]: 봇마다 여러 판을 돌려 이긴 비율을 표로 보여 준다
+import { playRun, BOTS, COUNT } from "./bots.js";
+const [N = 100, level = 0, only = ""] = process.argv.slice(2).filter((a) => a[0] !== "-"), pct = (a, b) => `${Math.round(a / b * 100)}%`, rows = [], fights = {};
+const job = (bot, taste, n) => { let won = 0, turns = 0, acts = [0, 0, 0], endless = 0; const t = performance.now(); for (let i = 0; i < n; i++) { const o = playRun(i * 7919 + 13, +level, bot, taste, bot === "고수" && taste === "고르게" ? (e) => { const q = fights[`${e.act + 1}장 ${e.f}`] ??= { 판: 0, 턴: 0, 잃은체력: 0, 짐: 0 }; q.판++; q.턴 += e.turn; q.잃은체력 += e.lost; q.짐 += !e.win; } : null); won += o.won; turns += o.turns; endless += !!o.endless; if (!o.won) acts[o.act]++; } rows.push({ 봇: bot, 종이취향: taste, 판: n, 이김: pct(won, n), "1장에서 짐": pct(acts[0], n), "2장에서 짐": pct(acts[1], n), "3장에서 짐": pct(acts[2], n), "판마다 턴": Math.round(turns / n), "끝나지 않은 싸움": endless, 초: ((performance.now() - t) / 1000).toFixed(1) }); };
+if (only) job("고수", only, +N); else { for (const b of Object.keys(BOTS)) job(b, "고르게", +N); for (const t of ["빨강", "파랑", "초록", "노랑", "무늬", "얇게"]) job("고수", t, Math.ceil(N / 2)); }
+console.table(rows); for (const k in fights) { const q = fights[k]; q.턴 = (q.턴 / q.판).toFixed(1); q.잃은체력 = (q.잃은체력 / q.판).toFixed(1); } if (process.argv.includes("-v")) console.table(Object.fromEntries(Object.entries(fights).sort()));
+if (process.argv.includes("-v")) console.log(COUNT);
