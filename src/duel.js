@@ -1,9 +1,9 @@
 // 싸움 화면의 조작: 끌어다 접기, 자리 옮기기, 펼치기, 버리기, 턴 끝내기. 마우스, 터치, 키보드가 모두 같은 일을 한다
 import { play, canFold, canMove, canOpen, canDrop, folded, freeMoves, chain, forecast, flat, form } from "./combat.js";
 import { THREE } from "./stage.js";
-import { FOES } from "./data.js";
+import { FOES, SITES } from "./data.js";
 import { makeBattle } from "./view.js";
-import { name, about, planText, icon, DOES } from "./text.js";
+import { name, about, planText, icon, DOES, siteIcon, siteText } from "./text.js";
 import { calm, touch } from "./ui.js";
 
 export function makeDuel(S, desk, glow, bits, ui, sound, hooks) {
@@ -47,17 +47,22 @@ export function makeDuel(S, desk, glow, bits, ui, sound, hooks) {
     if (L) o.push(b("L", "왼쪽에 덮기", what(L, it, "R"), canFold(s, sel - 1))); if (R) o.push(b("R", "오른쪽에 덮기", what(it, R, "L"), canFold(s, sel))); if (!flat(it)) o.push(b("open", "펼치기", `${it.sheets.length}장으로`, canOpen(s, sel))); else o.push(b("drop", "버리기", "")); o.push(b("ml", "◀", "", canMove(s, sel, sel - 1)), b("mr", "▶", "", canMove(s, sel, sel + 1))); box.innerHTML = o.join(""); box.classList.add("on"); const [x, y] = B.under(sel), w = box.offsetWidth / 2 + 10, H = ui.root.clientHeight, free = ui.root.clientWidth - (H < 460 ? q(".go").offsetWidth + 24 : 0); box.style.left = `${Math.max(w, Math.min(free - w, x))}px`; box.style.top = `${Math.min(y + 20, H - box.offsetHeight - 8)}px`;
   }
   const no = (t) => { fx.no(); ui.tip(t); };
-  function why(a, b) { if (!a || !b) return ""; if (a.wet || b.wet) return "젖은 종이는 마를 때까지 접을 수 없습니다."; if (Math.min(a.left, b.left) <= 1) return "버팀이 1 남은 것은 더 접을 수 없습니다."; if (a.sheets.length + b.sheets.length > 6) return "여섯 장까지만 접을 수 있습니다."; return "이번 턴에 쓸 손이 없습니다."; }
+  function why(a, b) { if (!a || !b) return ""; if (a.wet || b.wet) return "젖은 종이는 마를 때까지 접을 수 없습니다."; if (s.site?.k === "damp" && a.sheets.length + b.sheets.length > 2 && Math.min(a.left, b.left) === 2) return "젖은 책상에서는 구겨진 것을 또 접으면 찢어집니다."; if (Math.min(a.left, b.left) <= 1) return "버팀이 1 남은 것은 더 접을 수 없습니다."; if (a.sheets.length + b.sheets.length > 6) return "여섯 장까지만 접을 수 있습니다."; return "이번 턴에 쓸 손이 없습니다."; }
   /** 내가 할 일 하나 */
   function act(a) {
     if (busy || !s || s.over) return false; if (a.t === "fold" && !canFold(s, a.i)) { no(why(s.row[a.i], s.row[a.i + 1])); return false; } if (a.t === "move" && !canMove(s, a.i, a.j)) { no("이번 턴에 쓸 손이 없습니다."); return false; } if (a.t === "open" && !canOpen(s, a.i)) { no(s.row[a.i]?.wet ? "젖은 것은 마를 때까지 펼 수 없습니다." : "줄이 가득 차서 펼 자리가 없습니다."); return false; }
     const ev = [], uid = s.row[sel]?.uid, z = play(s, a, ev); s = z; if (a.t === "fold") { const f = ev.find((e) => e.t === "fold"); sel = z.row.findIndex((it) => it.uid === f.uid); { const it = z.row[sel]; B.name = { text: name(it), first: hooks.folded(it) }; } ui.say(`${name(z.row[sel])} 접음.`); } else if (a.t === "aim") fx.turn(); else sel = z.row.findIndex((it) => it.uid === uid);
-    if ((touch || lesson >= 0) && a.t === "fold") sel = -1; hover = -1; B.hover(sel); B.show(z, ev); teach(a.t); refresh(); if (z.over) finish(); return true;
+    if ((touch || lesson >= 0) && a.t === "fold") sel = -1; hover = -1; B.hover(sel); B.show(z, ev); if (lesson < 0) ui.tip(""); teach(a.t); refresh(); if (z.over) finish(); return true;
   }
   async function end() {
-    if (busy || !s || s.over) return; busy = true; sel = hover = -1; B.hover(-1); actions(); info(); B.hints.peek([]); q(".go").disabled = true; const ev = [], z = play(s, { t: "end" }, ev), was = s; let shield = s.block, hp = s.hp, long = 0; const chainEl = q(".chain"); ui.root.classList.add("evening");
+    if (busy || !s || s.over) return; busy = true; sel = hover = -1; if (lesson < 0) ui.tip(""); B.hover(-1); actions(); info(); B.hints.peek([]); q(".go").disabled = true; const ev = [], z = play(s, { t: "end" }, ev), was = s; let shield = s.block, hp = s.hp, long = 0; const chainEl = q(".chain"); ui.root.classList.add("evening");
     await B.evening(ev, z, { block: shield, chain(k) { long = Math.max(long, k); if (!k) { chainEl.className = "chain"; return; } chainEl.innerHTML = `<b>${k}</b> 이음 <em>x${(1 + k * .5).toString()}</em>`; chainEl.className = "chain"; void chainEl.offsetWidth; chainEl.className = `chain on k${Math.min(5, k)}`; }, shield(n) { shield = n; hud(hp, shield); }, hit(n, b) { chainEl.className = "chain"; hp = Math.max(0, hp - n); shield = b; hud(hp, shield); } });
-    chainEl.className = "chain"; ui.root.classList.remove("evening"); hooks.chained(long); s = z; busy = false; B.speed = 1; teach("end"); refresh(); ui.say(describe()); if (z.over) finish(); void was;
+    chainEl.className = "chain"; ui.root.classList.remove("evening"); hooks.chained(long); s = z; busy = false; B.speed = 1; teach("end"); if (lesson < 0) news(ev); refresh(); ui.say(describe()); if (z.over) finish(); void was;
+  }
+  /** 처음 보는 일은 한 번만 말로 알려 준다 */
+  function news(ev = []) {
+    const has = (t) => ev.some((e) => e.t === t), W = s?.site; if (has("trace") && hooks.once("trace")) return ui.tip("접어 둔 것은 새벽마다 이웃에 흔적을 남깁니다. 고르면 무슨 흔적인지 보입니다.");
+    if (has("patch") && hooks.once("patch")) return ui.tip("적이 방금 맞은 색을 덧댔습니다. 같은 색에는 절반만 다치니 다른 색으로 때리세요."); if (!ev.length && W && !q(".site span:last-child").offsetWidth) ui.tip(`<b>${SITES[W.k].name}</b>: ${siteText(W)}.`);
   }
   const finish = () => { busy = true; const z = s; B.wait(z.over === "win" ? .5 : .9).then(() => { hooks.over(z); }); };
 
@@ -93,6 +98,7 @@ export function makeDuel(S, desk, glow, bits, ui, sound, hooks) {
     if (e.code === "Enter" && !e.repeat && !/^(BUTTON|A)$/.test(e.target.tagName)) { end(); return true; } if (e.code === "KeyT" && !e.repeat) { const live = s.foes.map((f, i) => i).filter((i) => s.foes[i].hp > 0); act({ t: "aim", i: live[(live.indexOf(s.aim) + 1) % live.length] }); return true; } if (e.code === "Escape" && sel >= 0) { sel = -1; B.hover(-1); refresh(); return true; } return false;
   }
   return { B, key, end, act, get state() { return s; }, get busy() { return busy; }, get sel() { return sel; }, refresh,
-    start(z, first) { s = z; sel = hover = -1; busy = false; lesson = first ? Math.max(z.turn > 1 ? 3 : 0, hooks.lesson > 2 ? hooks.lesson : 0) : -1; B.visible = true; B.start(z); refresh(); ui.tip(""); ui.root.classList.remove("nudge"); if (first) teach(); ui.say(describe()); }, stop() { s = null; ui.root.classList.remove("nudge"); B.clear(); B.visible = false; q(".act").innerHTML = ""; q(".act").classList.remove("on"); q(".info").classList.remove("on"); }, run: (dt, t) => B.run(dt, t) };
+    start(z, first) { s = z; sel = hover = -1; busy = false; lesson = first ? Math.max(z.turn > 1 ? 3 : 0, hooks.lesson > 2 ? hooks.lesson : 0) : -1; B.visible = true; B.start(z); refresh(); ui.tip(""); ui.root.classList.remove("nudge"); { const w = z.site, e = q(".site"); e.hidden = !w; e.innerHTML = w ? `${siteIcon(w)}<b>${SITES[w.k].name}</b><span>${siteText(w)}</span>` : ""; const n = z.foes.filter((f) => f.hp > 0).length; desk.site(w, n === 2 || B.tall ? 0 : -1.95); } if (first) teach(); else news(); ui.say(describe()); }, stop() { s = null; q(".site").hidden = true; ui.root.classList.remove("nudge"); B.clear(); B.visible = false; q(".act").innerHTML = ""; q(".act").classList.remove("on"); q(".info").classList.remove("on"); }, /** 내가 고를 차례이면 줄의 높이, 아니면 null */
+    get pick() { return s && !busy && !s.over && s.row.some((_, i) => canFold(s, i)) ? B.band() : null; }, run: (dt, t) => B.run(dt, t) };
 }
 

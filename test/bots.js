@@ -15,10 +15,10 @@ const drew = (a, b) => b.draw.length < a.draw.length || (b.draw.length > a.draw.
 /** 한 턴을 둔다. 새 종이를 뽑으면 그때 다시 생각한다 */
 export function turn(s, bot, z, count) { for (let n = 0; n < 24 && !s.over; n++) { let stop = true; for (const a of BOTS[bot](guess(s, z), z)) { const q = play(s, a); if (count) count[a.t] = (count[a.t] ?? 0) + 1; const d = drew(s, q); s = q; if (d) { stop = false; break; } } if (stop) break; } return s.over ? s : play(s, { t: "end" }); }
 const key = (s) => s.row.map((q) => q.sheets.map((w) => w.c + (w.p ?? "")).join("") + q.left + q.fire + q.wet).join() + "/" + s.hands + s.aim + s.block + s.gone.length;
-function beam(s, width, deep) {
+export function beam(s, width, deep, may = () => true) {
   let edge = [{ s, first: [], v: after(s) }], best = edge[0]; const seen = new Set([key(s)]);
   for (let d = 0; d < deep; d++) {
-    const nextEdge = []; for (const e of edge) for (const a of legal(e.s)) { if (a.t === "end") continue; const z = play(e.s, a), q = key(z); if (seen.has(q)) continue; seen.add(q); if (z.over === "win") return [...e.first, a]; nextEdge.push({ s: z, first: [...e.first, a], v: after(z) }); }
+    const nextEdge = []; for (const e of edge) for (const a of legal(e.s)) { if (a.t === "end" || !may(e.s, a)) continue; const z = play(e.s, a), q = key(z); if (seen.has(q)) continue; seen.add(q); if (z.over === "win") return [...e.first, a]; nextEdge.push({ s: z, first: [...e.first, a], v: after(z) }); }
     if (!nextEdge.length) break; nextEdge.sort((a, b) => b.v - a.v); edge = nextEdge.slice(0, width); if (edge[0].v > best.v) best = edge[0];
   }
   return best.first;

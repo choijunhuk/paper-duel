@@ -1,6 +1,6 @@
 // 한 판의 흐름: 갈림길 지도, 종이 고르기, 가게, 쉼터, 일. 화면을 모른다
 import { next, dice, shuffle, newFight, firstHand } from "./combat.js";
-import { PACKS, TOOLS, PATTERNS, FOES, STARTS } from "./data.js";
+import { PACKS, TOOLS, PATTERNS, FOES, STARTS, SITES, PLACES, LAIR } from "./data.js";
 
 export const STEPS = 5; // 장마다 걸음 수. 마지막은 우두머리
 const KIND = ["fight", "mix", "mix", "shop"];
@@ -16,6 +16,7 @@ function makeMap(r) {
   const cols = []; for (let i = 0; i < STEPS - 1; i++) { const n = i === 0 ? 2 : 3, kinds = KIND[i] === "fight" ? ["fight", "fight"] : KIND[i] === "shop" ? shuffle(r, ["shop", "rest", "fight"]) : i === 1 ? shuffle(r, ["fight", "event", "fight"]) : shuffle(r, ["hard", "fight", next(r) < .5 ? "rest" : "event"]); cols.push(kinds.slice(0, n).map((k) => ({ k, to: [] }))); }
   cols.push([{ k: "boss", to: [] }]);
   for (let i = 0; i < STEPS - 1; i++) { const a = cols[i], b = cols[i + 1]; a.forEach((q, j) => { const x = b.length === 1 ? 0 : Math.round(j * (b.length - 1) / Math.max(1, a.length - 1)); q.to = [...new Set([x, x + (next(r) < .5 ? -1 : 1)])].filter((v) => v >= 0 && v < b.length).sort((p, w) => p - w); }); b.forEach((_, j) => { if (!a.some((q) => q.to.includes(j))) { const near = Math.round(j * (a.length - 1) / Math.max(1, b.length - 1)); a[near].to.push(j); a[near].to.sort((p, w) => p - w); } }); }
+  let was = null; cols.forEach((col, i) => col.forEach((q) => { if (i && /fight|hard|boss/.test(q.k)) { const list = PLACES[r.act].filter((k) => k !== was); was = q.k === "boss" ? LAIR[r.act] : list[dice(r, list.length)]; q.w = was === "moon" ? { k: was, c: PLAIN[dice(r, 4)] } : { k: was }; } }));
   return cols;
 }
 export const roads = (r) => (r.phase !== "map" ? [] : r.step < 0 ? r.map[0].map((_, i) => i) : r.map[r.step][r.spot].to);
@@ -30,7 +31,7 @@ const heal = (r, n) => { r.hp = Math.min(r.maxHp, r.hp + n); };
 /** 지도에서 다음 곳으로 간다 */
 export function go(r, i) {
   if (!roads(r).includes(i)) return false; r.step++; r.spot = i; const k = r.map[r.step][i].k, p = PACKS[r.act]; r.offer = null;
-  if (/fight|hard|boss/.test(k)) { const set = k === "boss" ? [p.boss] : k === "hard" ? p.hard : r.step === 0 ? p.easy : p.normal, lead = r.first && r.act === 0 && r.step === 0, foes = lead ? p.easy[0] : set[dice(r, set.length)]; r.phase = "fight"; r.kind = k; r.fight = newFight({ seed: dice(r, 2 ** 31), deck: r.deck, hp: r.hp, maxHp: r.maxHp, tools: r.tools, foes, level: r.level }); if (lead) firstHand(r.fight); }
+  if (/fight|hard|boss/.test(k)) { const set = k === "boss" ? [p.boss] : k === "hard" ? p.hard : r.step === 0 ? p.easy : p.normal, lead = r.first && r.act === 0 && r.step === 0, foes = lead ? p.easy[0] : set[dice(r, set.length)]; r.phase = "fight"; r.kind = k; r.fight = newFight({ seed: dice(r, 2 ** 31), deck: r.deck, hp: r.hp, maxHp: r.maxHp, tools: r.tools, foes, level: r.level, site: r.map[r.step][i].w ?? null }); if (lead) firstHand(r.fight); }
   else if (k === "shop") { r.phase = "shop"; r.offer = { papers: papers(r, 4, .75).map((q) => ({ ...q, cost: q.p ? 45 + dice(r, 11) : 25 })), tools: someTool(r, 2).map((t) => ({ t, cost: 95 + dice(r, 21) })), cut: 40 }; }
   else if (k === "rest") { r.phase = "rest"; r.offer = { heal: Math.round(r.maxHp * (r.level > 3 ? .25 : .35)) }; }
   else { r.phase = "event"; r.offer = { e: dice(r, EVENTS.length) }; }

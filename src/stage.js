@@ -10,12 +10,12 @@ import { LAMP } from "./paper3d.js";
 export { THREE };
 
 // 가까운 곳과 먼 곳을 흐려 책상 위 작은 세상처럼 보이게 하고, 가장자리를 어둡게 한다
-const GRADE = { uniforms: { tDiffuse: { value: null }, t: { value: 0 }, hurt: { value: 0 }, dim: { value: 0 }, tilt: { value: new THREE.Vector4(.3, .74, 1, 1) }, px: { value: new THREE.Vector2(1, 1) } }, vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float t, hurt, dim; uniform vec4 tilt; uniform vec2 px; varying vec2 v;
+const GRADE = { uniforms: { tDiffuse: { value: null }, t: { value: 0 }, hurt: { value: 0 }, dim: { value: 0 }, focus: { value: new THREE.Vector3(0, 1, 0) }, tilt: { value: new THREE.Vector4(.3, .74, 1, 1) }, px: { value: new THREE.Vector2(1, 1) } }, vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float t, hurt, dim; uniform vec4 tilt; uniform vec3 focus; uniform vec2 px; varying vec2 v;
   void main(){ vec2 c = v - .5; float r = dot(c, c); float b = (smoothstep(tilt.x, 0., v.y) * .55 + smoothstep(tilt.y, 1., v.y)) * tilt.z; vec3 k = texture2D(tDiffuse, v).rgb;
     if (b > .01) { vec3 s = k; float w = 1.; for (int i = 0; i < 18; i++) { float a = float(i) * 2.39996, q = sqrt(float(i) + .5) / 4.3; vec3 e = texture2D(tDiffuse, v + vec2(cos(a), sin(a)) * q * b * px * 9. * tilt.w).rgb; float m = 1. + dot(e, vec3(.8)); s += e * m; w += m; } k = s / w; }
     vec2 o = c * r * (.004 + hurt * .03); k.r = mix(k.r, texture2D(tDiffuse, v + o).r, 1. - min(1., b * 2.)); float l = dot(k, vec3(.299, .587, .114)); k = mix(vec3(l), k, 1.06); k = mix(k * vec3(.94, .97, 1.1) + vec3(.004, .005, .014), k * vec3(1.04, 1., .94), smoothstep(.04, .5, l));
-    k *= 1. - smoothstep(.17, .66, r) * .62; k = mix(k, k * vec3(1.3, .3, .24) + vec3(.09, 0., 0.) * hurt, hurt * smoothstep(.03, .42, r)); k *= 1. - dim; k += (fract(sin(dot(v * 917. + t, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .02; gl_FragColor = vec4(k, 1.); }` };
+    k *= 1. - smoothstep(.17, .66, r) * .62; k = mix(k, k * vec3(1.3, .3, .24) + vec3(.09, 0., 0.) * hurt, hurt * smoothstep(.03, .42, r)); float away = max(smoothstep(focus.y - .03, focus.y + .07, v.y), smoothstep(focus.x + .02, focus.x - .07, v.y)) * focus.z; k = mix(k, vec3(dot(k, vec3(.299, .587, .114))) * .5 + k * .2, away * .72); k *= 1. - dim; k += (fract(sin(dot(v * 917. + t, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .02; gl_FragColor = vec4(k, 1.); }` };
 
 export function makeStage(holder, { low = false } = {}) {
   const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.domElement.tabIndex = 0; holder.append(r.domElement);

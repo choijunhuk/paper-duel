@@ -4,6 +4,8 @@ import { PIECES, MODELS } from "./models.js";
 import { Sheet, paperMaterial } from "./paper3d.js";
 import { texture } from "./papers.js";
 export { PIECES, MODELS };
+/** 아직 접지 않은 조각 하나를 접어 둔다. 남은 것이 있으면 참 */
+export const warm = (name) => { const d = MODELS[name].parts.find((q) => !clips.has(q.piece)); if (d) clip(d.piece); return !!d; };
 const clips = new Map(), clip = (n) => { if (!clips.has(n)) clips.set(n, PIECES[n]().done()); return clips.get(n); }, D = Math.PI / 180;
 
 export class Figure extends THREE.Group {

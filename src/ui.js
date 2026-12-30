@@ -4,7 +4,7 @@ const SVG = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const SOUND = SVG('<path d="M4 9.5v5h3.5l4.500 4v-13l-4.500 4z"/><path class="wave" d="M15 9c1.600 1.700 1.600 4.300 0 6M17.500 6.500c3 3 3 8 0 11"/><path class="off" d="M15.500 9.500l5 5M20.500 9.500l-5 5"/>'.replace(/(\.\d)00/g, "$1")), MENU = SVG('<path d="M4 7h16M4 12h16M4 17h16"/>'), DECK = SVG('<path d="M5 8l10-3 4 12-10 3z"/><path d="M3.5 11.5l3 9"/>');
 export function makeUI(root, sound) {
   root.innerHTML = `<div class="board"></div><div class="tags" aria-hidden="true"></div>
-    <header class="top"><div class="life"><div class="hp" role="img"><i></i><u></u><b></b></div><span class="shield" hidden></span></div><p class="coin"></p><ul class="tools"></ul></header>
+    <header class="top"><div class="life"><div class="hp" role="img"><i></i><u></u><b></b></div><span class="shield" hidden></span></div><p class="coin"></p><ul class="tools"></ul><p class="site" hidden></p></header>
     <div class="corner"><button type="button" class="icon" data-deck aria-label="가진 종이 보기">${DECK}</button><button type="button" class="icon" data-sound></button><button type="button" class="icon" data-menu aria-label="메뉴">${MENU}</button></div>
     <p class="chain" aria-hidden="true"></p><section class="info" aria-hidden="true"></section><div class="act"></div>
     <footer class="foot"><p class="tip" role="status"></p><div class="end"><p class="sum"></p><div class="hands" role="img"></div><button type="button" class="go">턴 끝내기</button></div></footer>

@@ -1,6 +1,6 @@
 // 접기 전에 보여 주는 것들: 접을 수 있는 접는 선, 양옆에 접으면 될 모양, 이어진 것을 묶는 실
 import * as THREE from "three";
-import { Figure } from "./figures.js";
+import { Figure, warm } from "./figures.js";
 import { HUE } from "./papers.js";
 
 /** 접힌 모양의 윤곽 그림을 만든다. 같은 모양은 한 번만 그린다 */
@@ -11,6 +11,9 @@ export function outline(r, name, yaw = 0) {
   r.shadowMap.enabled = false; r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(); r.render(scene, cam); r.readRenderTargetPixels(rt, 0, 0, N, N, px); r.setRenderTarget(was); r.setClearColor(col, al); r.shadowMap.enabled = sh; rt.dispose(); white.dispose(); fig.dispose();
   const e = document.createElement("canvas"); e.width = e.height = N; const g = e.getContext("2d"), d = g.createImageData(N, N), on = (x, y) => (x < 0 || y < 0 || x >= N || y >= N ? 0 : px[(y * N + x) * 4 + 3]); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = on(x, y); let low = a; for (let i = 0; i < 12; i++) low = Math.min(low, on(x + Math.round(Math.cos(i / 12 * 6.283) * 3), y + Math.round(Math.sin(i / 12 * 6.283) * 3))); const k = ((N - 1 - y) * N + x) * 4; d.data[k] = 255; d.data[k + 1] = 236; d.data[k + 2] = 200; d.data[k + 3] = Math.max((a - low), a * .3); } g.putImageData(d, 0, 0); const url = e.toDataURL(); shapes.set(name, url); return url;
 }
+
+/** 도감이 처음 열릴 때 멈칫하지 않게, 한가할 때 한 걸음씩 미리 만든다. 다 되면 거짓 */
+export function prepare(r, names) { const n = names.find((q) => !shapes.has(q)); if (!n) return false; if (!warm(n)) outline(r, n); return true; }
 
 const SH = { vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }" };
 const threadM = (k) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, n: { value: 1 }, on: { value: k } }, vertexShader: "attribute vec3 tone; varying vec2 v; varying vec3 q; void main(){ v = uv; q = tone; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: "varying vec2 v; varying vec3 q; uniform float t, n, on; void main(){ float tw = .82 + .18 * sin((v.x * n * 26. + v.y * 2.) * 6.283), p = pow(max(0., .5 + .5 * sin(v.x * n * 6.283 - t * 4.6)), 7.); vec3 c = mix(q, q * 1.5 + vec3(.9, .8, .6), p) * tw; gl_FragColor = vec4(c, on * smoothstep(0., .02, v.x) * smoothstep(1., .98, v.x)); }" });
@@ -29,10 +32,15 @@ export function makeHints({ S, root, tags, spot, GAP, ROW, project, SIZE, YAW, f
       const m = new THREE.Mesh(g, threadM(k)); m.material.uniforms.n.value = part.length; m.userData.noAO = true; m.renderOrder = 3; root.add(m); list.push(m);
     }
   }
+  /** 맨 끝과 맨 앞을 잇는 실. 줄 앞을 돌아간다 */
+  function ring(list, n, k, tint) {
+    const a = spot(n - 1), b = spot(0), P = [[a.x + .46, .05, a.z + .8], [a.x + .6, .05, a.z + 1.02], [a.x + .2, .05, a.z + 1.2]]; if (wrap()) P.push([-2.9, .05, a.z + 1.16], [-3.05, .05, b.z + 1.5], [b.x - .72, .05, b.z + .95]); else P.push([(a.x + b.x) / 2, .05, a.z + 1.26], [b.x - .2, .05, b.z + 1.2], [b.x - .6, .05, b.z + 1.02]); P.push([b.x - .46, .05, b.z + .8]);
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P.map((q) => new THREE.Vector3(...q))), 90, .03, 6), c = new THREE.Color(tint ?? "#ffd98a").multiplyScalar(1.5), N = g.attributes.position.count, C = new Float32Array(N * 3); for (let i = 0; i < N; i++) C.set([c.r, c.g, c.b], i * 3); g.setAttribute("tone", new THREE.BufferAttribute(C, 3)); const m = new THREE.Mesh(g, threadM(k)); m.material.uniforms.n.value = n; m.userData.noAO = true; m.renderOrder = 3; root.add(m); list.push(m);
+  }
   const runsOf = (ks, at = (i) => i) => { const o = []; let r = null; ks.forEach((k, i) => { if (k > 0 && i) { if (!r) { r = [at(i - 1)]; o.push(r); } r.push(at(i)); } else r = null; }); return o; };
   return {
     /** 지금 줄에서 이어진 것들. 새로 이어졌는지는 부르는 쪽이 안다 */
-    tie(ks, tint = []) { const runs = ks ? runsOf(ks) : [], k = JSON.stringify([runs, runs.length ? tint : 0]) + wrap(); if (k === key) return; key = k; free(ropes); weave(ropes, runs, 1, tint); },
+    tie(ks, tint = []) { const runs = ks ? runsOf(ks) : [], loop = ks?.[0] > 0 ? ks.length : 0, k = JSON.stringify([runs, loop, runs.length || loop ? tint : 0]) + wrap(); if (k === key) return; key = k; free(ropes); weave(ropes, runs, 1, tint); if (loop) ring(ropes, loop, .85, tint[0]); },
     /** 이렇게 접으면 이어질 것들. at은 접은 뒤의 자리를 지금 자리로 바꾼다 */
     tieNext(ks, at) { const runs = ks ? runsOf(ks, at) : [], k = JSON.stringify(runs) + wrap(); if (k === next) return; next = k; free(future); weave(future, runs, .75); for (const m of ropes) m.visible = !ks; },
     /** 접을 수 있는 사이마다 접는 선을 긋는다. hot이면 그 선이 밝아진다 */

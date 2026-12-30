@@ -1,7 +1,7 @@
 // 도감: 접어 본 것과 만난 적. 고른 것을 돌려 보고, 펼쳤다가 다시 접어 본다
 import { FORMS, FOES, COLORS } from "./data.js";
 import { mix } from "./text.js";
-import { outline } from "./hints.js";
+import { outline, prepare } from "./hints.js";
 
 const DOING = { hit: "때린다", fire: "불을 붙인다", wet: "종이를 적신다", crush: "종이를 구긴다", wind: "줄을 뒤집는다", junk: "헌 종이를 끼운다", guard: "막는다", rage: "힘을 키운다", heal: "체력을 되찾는다" };
 const COUNT = ["두 장", "세 장", "네 장부터"], PAPER = { r: "rybg", b: "bryg", g: "gyrb", y: "yrbg" };
@@ -24,8 +24,8 @@ export function makeBook({ S, shelf, box, enter, save, fx, home, calm }) {
     const el = box.querySelector(".turn"), bar = box.querySelector(".fold input"); bar.oninput = () => { if (on?.o) { on.t = 99; on.o.pose = bar.value / 100; } };
     el.onpointerdown = (e) => { grip = { x: e.clientX, y: e.clientY, id: e.pointerId }; el.setPointerCapture(e.pointerId); }; el.onpointermove = (e) => { if (!grip || e.pointerId !== grip.id || !on?.o) return; spin = (e.clientX - grip.x) * .011; on.o.yaw += spin; on.o.pitch = Math.max(-.7, Math.min(1.1, on.o.pitch + (e.clientY - grip.y) * .008)); grip.x = e.clientX; grip.y = e.clientY; }; el.onpointerup = el.onpointercancel = () => { grip = null; };
   }
-  return { open, get on() { return on; }, run(dt) {
-    if (!on) return; for (let i = 0; i < 1 && wait.length; i++) { const id = wait.shift(), im = box.querySelector(`[data-see="${id}"] img`); if (im) im.src = outline(S.r, id); }
+  const all = [...FOLDS, ...MET].map((q) => q.id); return { open, idle: () => prepare(S.r, all), get on() { return on; }, run(dt) {
+    if (!on) return; if (wait.length && !prepare(S.r, [wait[0]])) { const t = performance.now(); while (wait.length && performance.now() - t < 4 && !prepare(S.r, [wait[0]])) { const id = wait.shift(), im = box.querySelector(`[data-see="${id}"] img`); if (im) im.src = outline(S.r, id); } }
     const o = on.o; if (!o) return; if (on.t < 1.6) { on.t += dt; o.pose = Math.min(1, on.t / 1.5); box.querySelector(".fold input").value = o.pose * 100; } if (!grip) { spin *= Math.max(0, 1 - dt * 3); o.yaw += spin * dt * 40 * .5 + (calm ? 0 : dt * .22); }
   }, close() { on = null; wait = []; } };
 }
