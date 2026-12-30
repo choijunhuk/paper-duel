@@ -1,12 +1,13 @@
 // 한 판의 흐름: 갈림길 지도, 종이 고르기, 가게, 쉼터, 일. 화면을 모른다
 import { next, dice, shuffle, newFight, firstHand } from "./combat.js";
-import { PACKS, TOOLS, PATTERNS, FOES } from "./data.js";
+import { PACKS, TOOLS, PATTERNS, FOES, STARTS } from "./data.js";
 
 export const STEPS = 5; // 장마다 걸음 수. 마지막은 우두머리
 const KIND = ["fight", "mix", "mix", "shop"];
-export function newRun(seed, level = 0, first = false) {
-  const r = { v: 1, rng: seed | 0, seed, level, act: 0, step: -1, spot: 0, hp: 60 - (level > 6 ? 8 : 0), maxHp: 60 - (level > 6 ? 8 : 0), coin: 40, deck: [], tools: [], ids: 1, map: null, phase: "map", fight: null, offer: null, stats: { fights: 0, turns: 0, folds: 0, best: 0 } };
-  for (const c of "rrrrbbbbgggyyy") add(r, { c }); if (level > 2) add(r, { c: "n" }); r.map = makeMap(r); if (first) r.first = true; return r;
+export function newRun(seed, level = 0, first = false, pack = "plain") {
+  const P = STARTS.find((q) => q.id === pack) ?? STARTS[0];
+  const r = { v: 1, rng: seed | 0, seed, level, act: 0, step: -1, spot: 0, hp: 60 - (level > 6 ? 8 : 0), maxHp: 60 - (level > 6 ? 8 : 0), coin: P.coin, pack: P.id, deck: [], tools: P.tool ? [P.tool] : [], ids: 1, map: null, phase: "map", fight: null, offer: null, stats: { fights: 0, turns: 0, folds: 0, best: 0 } };
+  for (const c of P.deck) add(r, { c }); if (level > 2) add(r, { c: "n" }); r.map = makeMap(r); if (first) r.first = true; return r;
 }
 export const add = (r, q) => r.deck.push({ id: r.ids++, c: q.c, p: q.p ?? null });
 
@@ -22,7 +23,7 @@ export const roads = (r) => (r.phase !== "map" ? [] : r.step < 0 ? r.map[0].map(
 const PLAIN = ["r", "b", "g", "y"], PATS = Object.keys(PATTERNS);
 const paper = (r, rich) => ({ c: PLAIN[dice(r, 4)], p: next(r) < rich ? PATS[dice(r, PATS.length)] : null });
 const papers = (r, n, rich) => { const o = []; while (o.length < n) { const q = paper(r, rich); if (!o.some((w) => w.c === q.c && w.p === q.p)) o.push(q); } return o; };
-const someTool = (r, n) => shuffle(r, Object.keys(TOOLS).filter((t) => !r.tools.includes(t))).slice(0, n);
+const someTool = (r, n) => shuffle(r, Object.keys(TOOLS).filter((t) => !TOOLS[t].only && !r.tools.includes(t))).slice(0, n);
 export function gainTool(r, t) { if (!t || r.tools.includes(t)) return; r.tools.push(t); if (t === "lamp") { r.maxHp += 12; r.hp += 12; } }
 const heal = (r, n) => { r.hp = Math.min(r.maxHp, r.hp + n); };
 

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { newFight, play, legal, folded, flat, form, power, links, chain, forecast, ROW, HOLD, canFold } from "../src/combat.js";
 import { newRun, roads, go, settle, take, buy, rest, answer, sound, EVENTS, STEPS } from "../src/run.js";
-import { FOES, PACKS, FORMS, PATTERNS, TOOLS, POWER } from "../src/data.js";
+import { FOES, PACKS, FORMS, PATTERNS, TOOLS, POWER, STARTS } from "../src/data.js";
 import { PIECES, MODELS } from "../src/models.js";
 import { put } from "../src/fold.js";
 import { about, planText, toolIcon } from "../src/text.js";
@@ -62,4 +62,14 @@ test("종이접기는 진짜다: 접는 내내 면의 길이가 그대로고, �
 test("맨 처음 싸움은 두 번 접으면 색이 이어지고, 종이는 늘거나 줄지 않는다", () => {
   for (let i = 0; i < 80; i++) { const r = newRun(i * 131 + 5, 0, true); go(r, i % 2); const s = r.fight, all = [...s.row.flatMap((q) => q.sheets), ...s.draw]; assert.equal(s.row.map((q) => q.sheets[0].c).join(""), "rbbg"); assert.deepEqual(all.map((q) => q.id).sort((a, b) => a - b), r.deck.map((q) => q.id)); assert.ok(s.foes.every((f) => f.plan.every((p) => p.t === "hit")));
     const z = play(play(s, { t: "fold", i: 0, over: "L" }), { t: "fold", i: 1, over: "L" }); assert.ok(chain(z)[1] > 0); assert.ok(sound(JSON.parse(JSON.stringify(r)))); }
+});
+test("파쇄기는 찢어질 때 터지고, 겹자는 다시 접을수록 세지고, 고리는 양 끝을 잇는다", () => {
+  const end = (tools, row, foes = ["snail", "snail"]) => play(fight(row, foes, { tools }), { t: "end", dusk: true }), plain = end([], [item("br", 1)]), bang = end(["shred"], [item("br", 1)]); plain.foes.forEach((f, i) => assert.equal(f.hp - bang.foes[i].hp, 18)); assert.equal(end([], [item("br", 3)]).foes[0].hp, end(["shred"], [item("br", 3)]).foes[0].hp);
+  const s = fight([item("r", 4), item("b", 4), item("g", 4)], ["snail"], { tools: ["layer"] }), a = play(s, { t: "fold", i: 0, over: "L" }), b = play(a, { t: "fold", i: 0, over: "L" }), was = play(play(fight([item("r", 4), item("b", 4), item("g", 4)], ["snail"]), { t: "fold", i: 0, over: "L" }), { t: "fold", i: 0, over: "L" }); assert.equal(a.row[0].more, 0); assert.equal(power(b.row[0]), power(was.row[0]) + 3);
+  const row = () => [item("rb"), item("gy"), item("br")]; assert.deepEqual(chain(fight(row(), ["snail"])), [0, 0, 0]); assert.deepEqual(chain(fight(row(), ["snail"], { tools: ["loop"] })), [1, 0, 0]);
+  const w = end(["recycle"], [item("rb", 1)], ["snail"]); assert.deepEqual(w.gone.map((q) => q.c), ["b"]); assert.deepEqual(w.torn.map((q) => q.c), ["r"]); const e = fight([item("rb", 3)], ["snail"], { tools: ["eraser"] }), h = e.hands; assert.equal(play(e, { t: "open", i: 0 }).hands, h + 1);
+  const last = fight([item("br", 1)], ["mouse"], { tools: ["shred"] }); last.foes[0].hp = 15; assert.equal(play(last, { t: "end" }).over, "win");
+});
+test("시작 묶음마다 종이와 도구가 다르고, 묶음 도구는 가게에 나오지 않는다", () => {
+  for (const p of STARTS) { const r = newRun(3, 0, false, p.id); assert.equal(r.deck.map((q) => q.c).join(""), p.deck); assert.deepEqual(r.tools, p.tool ? [p.tool] : []); assert.ok(sound(JSON.parse(JSON.stringify(r)))); for (let i = 0; i < 12; i++) { const o = playRun(i * 91 + 7, 0, "보통", "고르게", null, p.id); assert.ok(!o.endless); assert.ok(o.tools.every((t) => !TOOLS[t].only || t === p.tool)); } }
 });

@@ -13,7 +13,7 @@ export function outline(r, name, yaw = 0) {
 }
 
 const SH = { vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }" };
-const threadM = (k) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, n: { value: 1 }, on: { value: k } }, ...SH, fragmentShader: "varying vec2 v; uniform float t, n, on; void main(){ float tw = .82 + .18 * sin((v.x * n * 26. + v.y * 2.) * 6.283), p = pow(max(0., .5 + .5 * sin(v.x * n * 6.283 - t * 4.6)), 7.); vec3 c = mix(vec3(1.5, .92, .34), vec3(3.4, 2.7, 1.5), p) * tw; gl_FragColor = vec4(c, on * smoothstep(0., .02, v.x) * smoothstep(1., .98, v.x)); }" });
+const threadM = (k) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, n: { value: 1 }, on: { value: k } }, vertexShader: "attribute vec3 tone; varying vec2 v; varying vec3 q; void main(){ v = uv; q = tone; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: "varying vec2 v; varying vec3 q; uniform float t, n, on; void main(){ float tw = .82 + .18 * sin((v.x * n * 26. + v.y * 2.) * 6.283), p = pow(max(0., .5 + .5 * sin(v.x * n * 6.283 - t * 4.6)), 7.); vec3 c = mix(q, q * 1.5 + vec3(.9, .8, .6), p) * tw; gl_FragColor = vec4(c, on * smoothstep(0., .02, v.x) * smoothstep(1., .98, v.x)); }" });
 const foldM = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, on: { value: 0 }, hot: { value: 0 } }, ...SH, fragmentShader: "varying vec2 v; uniform float t, on, hot; void main(){ float d = step(.42, fract(v.y * 7. - t * .35 * hot)); float w = smoothstep(1., .55, abs(v.x - .5) * 2.) * smoothstep(0., .06, v.y) * smoothstep(1., .94, v.y); gl_FragColor = vec4(vec3(1.25, 1., .66) * (1. + hot * 1.3), d * w * on); }" });
 
 export function makeHints({ S, root, tags, spot, GAP, ROW, project, SIZE, YAW, form, calm, wrap }) {
@@ -21,20 +21,22 @@ export function makeHints({ S, root, tags, spot, GAP, ROW, project, SIZE, YAW, f
   let ropes = [], future = [], peeks = [], key = "", next = "";
   const free = (l) => { for (const m of l) { root.remove(m); m.geometry.dispose(); m.material.dispose(); } l.length = 0; };
   /** 이어진 자리들을 실 하나로 묶는다. runs는 [자리, 자리, ...]의 모음 */
-  function weave(list, runs, k) {
+  function weave(list, runs, k, tint = []) {
     for (const run of runs) for (const part of wrap() ? [run.filter((i) => i < 4), run.filter((i) => i > 3)] : [run]) {
-      if (part.length < 2) continue; const P = [], up = (x, y, z) => P.push(new THREE.Vector3(x, y, z)); part.forEach((i, n) => { const p = spot(i), z = p.z + .6; if (!n) { up(p.x - .5, .06, z + .12); up(p.x - .3, .3, z - .02); } up(p.x - .16, .6, z - .16); up(p.x + .16, .6, z - .16); if (n < part.length - 1) up(p.x + GAP / 2, .26, z + .02); else { up(p.x + .3, .3, z - .02); up(p.x + .5, .06, z + .12); } });
-      const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), part.length * 18, .033, 6), threadM(k)); m.material.uniforms.n.value = part.length; m.userData.noAO = true; m.renderOrder = 3; root.add(m); list.push(m);
+      if (part.length < 2) continue; const P = [], up = (x, y, z) => P.push(new THREE.Vector3(x, y, z)); part.forEach((i, n) => { const p = spot(i), z = p.z + .74; if (!n) up(p.x - .46, .05, z + .06); up(p.x, .06, z + .05); if (n < part.length - 1) { up(p.x + GAP / 2 - .2, .07, z - .05); up(p.x + GAP / 2, .16, z - .1); up(p.x + GAP / 2 + .2, .07, z - .05); } else up(p.x + .46, .05, z + .06); });
+      const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), part.length * 18, .036, 6), at = g.attributes.position, C = new Float32Array(at.count * 3), gold = new THREE.Color(1.5, .92, .34), c = new THREE.Color(), q = new THREE.Color(); // 이어진 자리마다 그 색으로 물든다
+      for (let v = 0; v < at.count; v++) { c.copy(gold); part.forEach((i, n) => { if (!n || !tint[i]) return; const d = Math.abs(at.getX(v) - (spot(i).x - GAP / 2)); c.lerp(q.set(tint[i]).multiplyScalar(2.3), Math.max(0, 1 - d / .5) ** .6); }); C.set([c.r, c.g, c.b], v * 3); } g.setAttribute("tone", new THREE.BufferAttribute(C, 3));
+      const m = new THREE.Mesh(g, threadM(k)); m.material.uniforms.n.value = part.length; m.userData.noAO = true; m.renderOrder = 3; root.add(m); list.push(m);
     }
   }
-  const runsOf = (ks, at = (i) => i) => { const o = []; let r = null; ks.forEach((k, i) => { if (k > 0) { if (!r) { r = [at(i - 1)]; o.push(r); } r.push(at(i)); } else r = null; }); return o; };
+  const runsOf = (ks, at = (i) => i) => { const o = []; let r = null; ks.forEach((k, i) => { if (k > 0 && i) { if (!r) { r = [at(i - 1)]; o.push(r); } r.push(at(i)); } else r = null; }); return o; };
   return {
     /** 지금 줄에서 이어진 것들. 새로 이어졌는지는 부르는 쪽이 안다 */
-    tie(ks) { const runs = ks ? runsOf(ks) : [], k = JSON.stringify(runs) + wrap(); if (k === key) return; key = k; free(ropes); weave(ropes, runs, 1); },
+    tie(ks, tint = []) { const runs = ks ? runsOf(ks) : [], k = JSON.stringify([runs, runs.length ? tint : 0]) + wrap(); if (k === key) return; key = k; free(ropes); weave(ropes, runs, 1, tint); },
     /** 이렇게 접으면 이어질 것들. at은 접은 뒤의 자리를 지금 자리로 바꾼다 */
     tieNext(ks, at) { const runs = ks ? runsOf(ks, at) : [], k = JSON.stringify(runs) + wrap(); if (k === next) return; next = k; free(future); weave(future, runs, .75); for (const m of ropes) m.visible = !ks; },
     /** 접을 수 있는 사이마다 접는 선을 긋는다. hot이면 그 선이 밝아진다 */
-    folds(can, hot = []) { lines.forEach((m, i) => { m.want = can[i] ? (hot.includes(i) ? 1 : .5) : 0; m.material.uniforms.hot.value = hot.includes(i) ? 1 : 0; const p = spot(i); m.position.set(p.x + GAP / 2, .028, p.z - .02); }); },
+    folds(can, hot = []) { lines.forEach((m, i) => { m.want = can[i] ? (hot.includes(i) ? 1 : .24) : 0; m.material.uniforms.hot.value = hot.includes(i) ? 1 : 0; const p = spot(i); m.position.set(p.x + GAP / 2, .028, p.z - .02); }); },
     /** 집은 종이의 양옆: 반쯤 접힌 종이와, 다 접으면 될 것의 윤곽. on은 지금 덮고 있는 자리 */
     peek(list, on = -1) {
       const k = list.map((q) => `${q.j}${q.it.sheets.map((w) => w.c + w.p).join("")}`).join("/"); if (k !== (peeks.key ?? "")) { for (const q of peeks) { root.remove(q.f); q.f.dispose(); q.el.remove(); } peeks = list.map((q) => { const [n, word] = form(q.it), f = new Figure(n, q.it.sheets); f.scale.multiplyScalar(SIZE * .74); f.rotation.set(-46 * D, (YAW[n] ?? 0) * D, 0); for (const m of f.mats) { m.side = THREE.FrontSide; m.transparent = true; m.opacity = .62; m.userData.u.glow.value.setRGB(.1, .085, .05); } f.traverse((o) => { o.castShadow = false; o.userData.noAO = true; o.renderOrder = 4; }); f.position.copy(spot(q.j)); root.add(f); const el = document.createElement("div"); el.className = "peek"; el.innerHTML = `<img src="${outline(S.r, n, (YAW[n] ?? 0) * D)}" alt=""><b class="${q.it.sheets[0].c}">${word}</b><p>${q.html}</p>`; tags.append(el); return { ...q, f, el, t: 0 }; }); peeks.key = k; }

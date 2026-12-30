@@ -19,7 +19,15 @@ export const TOOLS = {
   candle: { name: "초", text: "불붙은 것의 힘이 두 배가 된다" }, thread: { name: "실", text: "이음 하나마다 막기 +2" }, clip: { name: "집게", text: "마지막 것의 버팀이 줄지 않는다" }, awl: { name: "송곳", text: "막기를 뚫고 때린다" },
   weight: { name: "문진", text: "바람에 줄이 흐트러지지 않는다" }, brush: { name: "붓", text: "펼칠 때마다 막기 +4" }, box: { name: "종이함", text: "싸움을 시작할 때 두 장 더 뽑는다" }, stamp: { name: "도장", text: "세 장 이상으로 접을 때마다 적 모두에게 피해 5" },
   basket: { name: "휴지통", text: "찢어질 때마다 체력 1 회복" }, compass: { name: "컴퍼스", text: "넷 이상 이어지면 마지막 것이 한 번 더 움직인다" },
+  loop: { name: "고리", text: "맨 오른쪽 것의 속색이 맨 왼쪽 것의 겉색과 같으면 그 둘도 이어진다" }, eraser: { name: "지우개", text: "턴마다 처음 펼칠 때 손이 하나 돌아온다" }, recycle: { name: "재생함", text: "찢어질 때 맨 속의 종이는 버린 종이로 돌아간다" },
+  shred: { name: "파쇄기", text: "찢어질 때 장수마다 적 모두에게 피해 9. 종이의 버팀 -1", only: true }, layer: { name: "겹자", text: "접힌 것을 다시 접을 때마다 힘 +3", only: true },
 };
+/** 시작 묶음. 두 번째 판부터 고른다 */
+export const STARTS = [
+  { id: "plain", name: "색종이 묶음", deck: "rrrrbbbbgggyyy", coin: 40, tool: null, show: ["crane", "ywrb"], text: "네 색을 고르게 가지고 시작한다. 동전이 넉넉하다" },
+  { id: "shred", name: "파쇄 묶음", deck: "rrrrbbbbggggyy", coin: 10, tool: "shred", show: ["star", "rkwk"], text: "빨리 찢어지는 대신, 찢어질 때마다 터진다" },
+  { id: "layer", name: "겹겹 묶음", deck: "rrrrbbbggggyyy", coin: 10, tool: "layer", show: ["lotus", "grby"], text: "접힌 것을 또 접을수록 세진다" },
+];
 // 적이 할 일: hit [피해, 번], fire/wet/crush [칸 수, 세기], wind, junk [장], guard [막기], rage [힘], heal [회복]
 const H = (n, k = 1) => ["hit", n, k], F = (n) => ["fire", n], W = (n) => ["wet", n], C = (n, k = 1) => ["crush", n, k], J = (n) => ["junk", n], G = (n) => ["guard", n], R = (n) => ["rage", n], WIND = ["wind"], L = (n) => ["heal", n];
 export const FOES = {
@@ -29,19 +37,19 @@ export const FOES = {
   pinwheel: { name: "바람개비", hp: [78, 90], script: [[WIND, H(4)], [H(8)], [R(1), H(4)]] },
   scissorbug: { name: "가위벌레", hp: [168, 183], script: [[C(2, 1), H(6)], [H(12)], [G(8), R(2)], [H(6, 2)]] },
   crow: { name: "까마귀", hp: [256, 256], boss: true, script: [[WIND, H(7)], [H(5, 2)], [J(2), G(8)], [H(14)], [R(2), F(1)]] },
-  snake: { name: "종이뱀", hp: [137, 154], script: [[H(4, 3)], [J(1), H(7)], [H(14)]] },
-  lantern: { name: "불등", hp: [125, 143], script: [[F(2)], [H(13)], [F(1), H(9)]] },
-  octopus: { name: "먹물 문어", hp: [161, 179], script: [[W(3), H(7)], [H(5, 3)], [G(12), W(1)]] },
-  wolf: { name: "늑대", hp: [95, 106], script: [[H(9)], [R(2), H(4)], [H(5, 2)]] },
-  owl: { name: "부엉이", hp: [314, 330], script: [[W(2), F(1)], [H(10, 2)], [WIND, H(12)], [R(2), G(14)]] },
-  tiger: { name: "종이 호랑이", hp: [480, 480], boss: true, script: [[H(11, 2)], [R(2), G(14)], [C(2, 2), H(12)], [F(2), H(12)], [H(26)]] },
+  snake: { name: "종이뱀", hp: [102, 116], script: [[H(3, 3)], [J(1), H(5)], [H(10)]] },
+  lantern: { name: "불등", hp: [92, 106], script: [[F(2)], [H(10)], [F(1), H(6)]] },
+  octopus: { name: "먹물 문어", hp: [122, 136], script: [[W(3), H(5)], [H(4, 3)], [G(10), W(1)]] },
+  wolf: { name: "늑대", hp: [70, 80], script: [[H(7)], [R(1), H(4)], [H(4, 2)]] },
+  owl: { name: "부엉이", hp: [250, 266], script: [[W(2), F(1)], [H(8, 2)], [WIND, H(9)], [R(2), G(12)]] },
+  tiger: { name: "종이 호랑이", hp: [355, 355], boss: true, script: [[H(8, 2)], [R(1), G(12)], [C(2, 1), H(9)], [F(1), H(10)], [H(19)]] },
   spider: { name: "거미", hp: [200, 225], script: [[C(2, 1), H(10)], [W(2), H(13)], [H(7, 3)]] },
   bat: { name: "박쥐", hp: [119, 136], script: [[H(8, 2)], [WIND, H(9)], [H(7), L(8)]] },
   horse: { name: "종이 말", hp: [248, 272], script: [[R(2), G(12)], [H(19)], [H(10, 2)]] },
   toad: { name: "두꺼비", hp: [454, 484], script: [[J(2), H(13)], [W(4), H(11)], [H(31)], [R(3), G(18)]] },
-  blank1: { name: "백지: 까마귀", hp: [207, 207], boss: true, next: "blank2", script: [[WIND, H(11)], [H(9, 2)], [J(2), H(9)], [H(22)]] },
-  blank2: { name: "백지: 호랑이", hp: [242, 242], boss: true, next: "blank3", script: [[C(2, 1), H(13)], [H(13, 2)], [F(2), G(14)], [H(30)]] },
-  blank3: { name: "백지: 용", hp: [290, 290], boss: true, script: [[F(2), H(16)], [H(10, 3)], [W(3), H(16)], [R(3), H(13)], [H(37)]] },
+  blank1: { name: "백지: 까마귀", hp: [220, 220], boss: true, next: "blank2", script: [[WIND, H(11)], [H(9, 2)], [J(2), H(9)], [H(22)]] },
+  blank2: { name: "백지: 호랑이", hp: [257, 257], boss: true, next: "blank3", script: [[C(2, 1), H(13)], [H(13, 2)], [F(2), G(14)], [H(30)]] },
+  blank3: { name: "백지: 용", hp: [308, 308], boss: true, script: [[F(2), H(16)], [H(10, 3)], [W(3), H(16)], [R(3), H(13)], [H(37)]] },
 };
 /** 장마다 나오는 무리. easy는 첫 걸음, hard는 센 싸움 */
 export const PACKS = [

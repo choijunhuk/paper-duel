@@ -32,11 +32,11 @@ export const BOTS = {
 };
 const TASTE = { 고르게: {}, 빨강: { r: 3 }, 파랑: { b: 3 }, 초록: { g: 3 }, 노랑: { y: 3 }, 무늬: { p: 4 }, 얇게: { thin: 1 } };
 const SCORE = { gold: 4, rainbow: 4, tough: 3, thin: 4, spark: 3, star: 3, wave: 3, thorn: 3 };
-const TOOL = { folder: 5, ruler: 5, glue: 4, lamp: 4, ink: 4, clip: 3, box: 3, compass: 3, thread: 3, stamp: 3, awl: 2, press: 4, candle: 2, scissors: 3, basket: 2, brush: 1, weight: 1, blotter: 1 };
+const TOOL = { folder: 5, ruler: 5, glue: 4, lamp: 4, ink: 4, clip: 3, box: 3, compass: 3, thread: 3, stamp: 3, awl: 2, press: 4, candle: 2, scissors: 3, basket: 2, brush: 1, weight: 1, blotter: 1, loop: 4, eraser: 3, recycle: 3 };
 
 /** 한 판을 끝까지. skill은 싸우는 법, taste는 종이를 모으는 취향 */
-export function playRun(seed, level, bot, taste = "고르게", log = null) {
-  const r = newRun(seed, level), z = { rng: seed ^ 0x5bd1e995 }, want = TASTE[taste], smart = bot === "고수" || bot === "보통", like = (q) => { const mine = r.deck.filter((w) => w.c === q.c).length; return (q.p ? SCORE[q.p] + (want.p ?? 0) : 0) + (want[q.c] ?? 0) * 2 + (taste === "고르게" || want.p || want.thin ? 2.5 - mine * .45 : 0); }; let turns = 0, guard = 0;
+export function playRun(seed, level, bot, taste = "고르게", log = null, pack = "plain") {
+  const r = newRun(seed, level, false, pack), z = { rng: seed ^ 0x5bd1e995 }, want = TASTE[taste], smart = bot === "고수" || bot === "보통", like = (q) => { const mine = r.deck.filter((w) => w.c === q.c).length; return (q.p ? SCORE[q.p] + (want.p ?? 0) : 0) + (want[q.c] ?? 0) * 2 + (taste === "고르게" || want.p || want.thin ? 2.5 - mine * .45 : 0); }; let turns = 0, guard = 0;
   while (r.phase !== "won" && r.phase !== "lost" && guard++ < 400) {
     if (r.phase === "map") { const o = roads(r), v = (i) => { const k = r.map[r.step + 1][i].k, low = r.hp / r.maxHp; return smart ? { fight: 3, hard: low > .75 ? 4 : 0, rest: low < .6 ? 6 : 1.5, shop: r.coin > 70 ? 4 : 1, event: 3.2, boss: 1 }[k] : next(z); }; go(r, o.sort((a, b) => v(b) - v(a))[0]); }
     else if (r.phase === "fight") {

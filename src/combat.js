@@ -18,7 +18,7 @@ export const tier = (it) => Math.min(2, it.sheets.length - 2);
 export const outer = (it) => it.sheets[0], inner = (it) => it.sheets.at(-1);
 export const form = (it) => (flat(it) ? null : FORMS[outer(it).c][tier(it)]);
 /** 힘: 겉색과 장수로 정해진 값에, 속에 든 빨강마다 2, 금박마다 3을 더한다 */
-export const power = (it) => (outer(it).c === "n" ? 0 : POWER[outer(it).c][tier(it)] + it.sheets.reduce((n, q, i) => n + (i && q.c === "r" ? 2 : 0) + (q.p === "gold" ? 3 : 0), 0));
+export const power = (it) => (outer(it).c === "n" ? 0 : POWER[outer(it).c][tier(it)] + it.sheets.reduce((n, q, i) => n + (i && q.c === "r" ? 2 : 0) + (q.p === "gold" ? 3 : 0), it.more ?? 0));
 export const links = (a, b) => !flat(a) && !flat(b) && inner(a).c !== "n" && outer(b).c !== "n" && (inner(a).c === outer(b).c || inner(a).p === "rainbow" || outer(b).p === "rainbow");
 export const tool = (s, t) => s.tools.includes(t);
 
@@ -35,9 +35,10 @@ function foe(s, kind) {
   const d = FOES[kind], [lo, hi] = d.hp, l = s.level, hp = Math.round((lo + dice(s, hi - lo + 1)) * (1 + (l > 0 ? .1 : 0) + (l > 4 ? .1 : 0) + (d.boss && l > 7 ? .15 : 0)));
   return { uid: s.uid++, kind, hp, maxHp: hp, block: 0, rage: (l > 1 ? 1 : 0) + (l > 5 ? 1 : 0), at: d.boss ? 0 : dice(s, d.script.length), plan: [] };
 }
+const holdOf = (s, q) => HOLD + (q.p === "tough" ? 2 : 0) - (tool(s, "shred") ? 1 : 0);
 function drawOne(s) {
   if (s.row.length >= ROW) return null; if (!s.draw.length) { if (!s.gone.length) return null; s.draw = shuffle(s, s.gone); s.gone = []; }
-  const q = s.draw.pop(), it = { uid: s.uid++, sheets: [q], left: HOLD + (q.p === "tough" ? 2 : 0) + (tool(s, "press") ? 1 : 0), fire: 0, wet: 0 }; s.row.push(it); return it;
+  const q = s.draw.pop(), it = { uid: s.uid++, sheets: [q], left: holdOf(s, q) + (tool(s, "press") ? 1 : 0), fire: 0, wet: 0 }; s.row.push(it); return it;
 }
 /** 새 턴: 막기가 사라지고, 네 장을 뽑고, 적이 할 일을 정해 보여 준다 */
 function morning(s, extra = 0, ev = null) {
@@ -71,11 +72,11 @@ export const clone = (s) => ({ ...s, free: { ...s.free }, row: s.row.map((q) => 
 export function play(from, a, ev = null) {
   if (from.over) return from; const s = clone(from), { i } = a;
   if (a.t === "fold" && canFold(s, i)) {
-    const x = s.row[i], y = s.row[i + 1], cost = foldCost(s, x, y), under = a.over === "L" ? y : x, it = { uid: s.uid++, ...folded(x, y, a.over) }; if (cost === 0 && !(has(x, "thin") && flat(x)) && !(has(y, "thin") && flat(y))) s.free.fold = 1; s.hands -= cost;
+    const x = s.row[i], y = s.row[i + 1], cost = foldCost(s, x, y), under = a.over === "L" ? y : x, it = { uid: s.uid++, ...folded(x, y, a.over) }; if (tool(s, "layer")) it.more = (x.more ?? 0) + (y.more ?? 0) + (flat(x) && flat(y) ? 0 : 3); if (cost === 0 && !(has(x, "thin") && flat(x)) && !(has(y, "thin") && flat(y))) s.free.fold = 1; s.hands -= cost;
     s.row.splice(i, 2, it); ev?.push({ t: "fold", uid: it.uid, a: x.uid, b: y.uid, over: a.over }); if (outer(under).c === "y") pull(s, ev); for (const q of [x, y]) if (flat(q) && has(q, "star")) pull(s, ev);
     if (it.sheets.length > 2 && tool(s, "stamp")) { for (const f of s.foes) hurt(s, f, 5, ev, it.uid); ended(s, ev); }
   } else if (a.t === "move" && canMove(s, i, a.j)) { if (freeMoves(s) > 0) s.free.move = (s.free.move ?? 0) + 1; else s.hands--; const [q] = s.row.splice(i, 1); s.row.splice(a.j, 0, q); ev?.push({ t: "move", uid: q.uid }); }
-  else if (a.t === "open" && canOpen(s, i)) { const x = s.row[i], out = x.sheets.map((q) => ({ uid: s.uid++, sheets: [q], left: Math.min(x.left + 1, HOLD + (q.p === "tough" ? 2 : 0)), fire: x.fire, wet: 0 })); s.row.splice(i, 1, ...out); if (tool(s, "brush")) s.block += 4; ev?.push({ t: "open", uid: x.uid, into: out.map((q) => q.uid) }); }
+  else if (a.t === "open" && canOpen(s, i)) { const x = s.row[i], out = x.sheets.map((q) => ({ uid: s.uid++, sheets: [q], left: Math.min(x.left + 1, holdOf(s, q)), fire: x.fire, wet: 0 })); s.row.splice(i, 1, ...out); if (tool(s, "brush")) s.block += 4; if (tool(s, "eraser") && !s.free.open) { s.free.open = 1; s.hands++; } ev?.push({ t: "open", uid: x.uid, into: out.map((q) => q.uid) }); }
   else if (a.t === "drop" && canDrop(s, i)) { const [x] = s.row.splice(i, 1); if (x.sheets[0].c === "n") s.torn.push(x.sheets[0]); else s.gone.push(x.sheets[0]); ev?.push({ t: "drop", uid: x.uid }); if (tool(s, "scissors") && !s.free.drop) { s.free.drop = 1; pull(s, ev); } }
   else if (a.t === "aim" && s.foes[i]?.hp > 0) s.aim = i;
   else if (a.t === "end") evening(s, ev, a.dusk);
@@ -89,10 +90,10 @@ function hurt(s, f, n, ev, by) {
 }
 const target = (s) => (s.foes[s.aim]?.hp > 0 ? s.foes[s.aim] : s.foes.find((f) => f.hp > 0));
 const ended = (s, ev) => { if (!s.over && s.foes.every((f) => f.hp <= 0)) { s.over = "win"; ev?.push({ t: "win" }); } return s.over; };
-function tear(s, it, ev) { s.row.splice(s.row.indexOf(it), 1); s.torn.push(...it.sheets); if (tool(s, "basket")) s.hp = Math.min(s.maxHp, s.hp + 1); ev?.push({ t: "tear", uid: it.uid }); }
+function tear(s, it, ev) { s.row.splice(s.row.indexOf(it), 1); const back = tool(s, "recycle") && inner(it).c !== "n" ? it.sheets.at(-1) : null; s.torn.push(...it.sheets.filter((q) => q !== back)); if (back) s.gone.push(back); if (tool(s, "basket")) s.hp = Math.min(s.maxHp, s.hp + 1); ev?.push({ t: "tear", uid: it.uid }); if (tool(s, "shred")) for (const f of [...s.foes]) hurt(s, f, it.sheets.length * 9, ev, it.uid); }
 
 /** 이음을 센다. 줄의 자리마다 몇 번째로 이어졌는지(0이면 끊겼거나 처음) */
-export function chain(s) { let k = 0, glue = tool(s, "glue"); return s.row.map((it, i) => { if (flat(it)) { k = 0; return 0; } const p = s.row[i - 1]; if (p && !flat(p) && (links(p, it) || (glue && !(glue = false) && outer(it).c !== "n"))) k++; else k = 0; return k; }); }
+export function chain(s) { let k = 0, glue = tool(s, "glue"); const end = s.row.at(-1), ring = tool(s, "loop") && s.row.length > 2 && links(end, s.row[0]); return s.row.map((it, i) => { if (!i && ring) { k = 1; return 1; } if (flat(it)) { k = 0; return 0; } const p = s.row[i - 1]; if (p && !flat(p) && (links(p, it) || (glue && !(glue = false) && outer(it).c !== "n"))) k++; else k = 0; return k; }); }
 
 /** dusk가 참이면 다음 아침이 오기 전에 멈춘다. 아직 모르는 것(뽑을 종이, 적의 다음 할 일)을 빼고 내다볼 때 쓴다 */
 function evening(s, ev, dusk) {
@@ -111,7 +112,7 @@ function evening(s, ev, dusk) {
       if (ended(s, ev)) return;
     }
     if (c === "y") { const far = t === 2 ? line.slice(i + 1) : p ? [p] : []; for (const q of far) { if (flat(q)) continue; if (t === 0) bonus.set(q, (bonus.get(q) ?? 0) + n * times); else { again.set(q, (again.get(q) ?? 0) + (outer(q).c === "y" ? 0 : times)); if (t === 1) bonus.set(q, (bonus.get(q) ?? 0) + Math.round(n / 2)); } ev?.push({ t: "help", uid: it.uid, to: q.uid }); } }
-    if (!saved) it.left--; if (it.left <= 0) tear(s, it, ev);
+    if (!saved) it.left--; if (it.left <= 0) { tear(s, it, ev); if (ended(s, ev)) return; }
   }
   // 적이 보여 준 대로 한다
   for (const f of s.foes) {
@@ -121,11 +122,11 @@ function evening(s, ev, dusk) {
       else if (m.t === "guard") { f.block += m.n; ev?.push({ t: "guard", foe: f.uid, n: m.n }); } else if (m.t === "rage") { f.rage += m.n; ev?.push({ t: "rage", foe: f.uid, n: m.n }); } else if (m.t === "heal") { f.hp = Math.min(f.maxHp, f.hp + m.n); ev?.push({ t: "heal", foe: f.uid, n: m.n }); }
       else if (m.t === "wind") { if (!tool(s, "weight")) s.row.reverse(); ev?.push({ t: "wind", foe: f.uid }); }
       else if (m.t === "junk") { for (let q = 0; q < m.n && s.row.length < ROW; q++) { const it = { uid: s.uid++, sheets: [{ id: `n${s.uid}`, c: "n", p: null }], left: HOLD, fire: 0, wet: 0 }; s.row.push(it); ev?.push({ t: "junk", uid: it.uid, foe: f.uid }); } }
-      else { const hitCells = m.cells.map((q) => s.row[q]).filter(Boolean); for (const it of hitCells) { ev?.push({ t: m.t, uid: it.uid, foe: f.uid }); if (m.t === "fire") { if (it.wet) it.wet = 0; else it.fire = 1; } else if (m.t === "wet") { if (it.fire) it.fire = 0; else if (!tool(s, "blotter")) it.wet = 2; } else { it.left -= m.k; if (it.left <= 0) tear(s, it, ev); } } }
+      else { const hitCells = m.cells.map((q) => s.row[q]).filter(Boolean); for (const it of hitCells) { ev?.push({ t: m.t, uid: it.uid, foe: f.uid }); if (m.t === "fire") { if (it.wet) it.wet = 0; else it.fire = 1; } else if (m.t === "wet") { if (it.fire) it.fire = 0; else if (!tool(s, "blotter")) it.wet = 2; } else { it.left -= m.k; if (it.left <= 0) { tear(s, it, ev); if (ended(s, ev)) return; } } } }
     }
   }
   // 불은 타면서 오른쪽으로 번지고, 젖은 것은 마른다
-  const burning = s.row.filter((q) => q.fire); for (const it of burning) { const p = s.row[s.row.indexOf(it) + 1]; if (p && !p.wet && !p.fire) { p.fire = 1; ev?.push({ t: "spread", uid: p.uid }); } it.left--; ev?.push({ t: "burn", uid: it.uid }); if (it.left <= 0) tear(s, it, ev); }
+  const burning = s.row.filter((q) => q.fire); for (const it of burning) { const p = s.row[s.row.indexOf(it) + 1]; if (p && !p.wet && !p.fire) { p.fire = 1; ev?.push({ t: "spread", uid: p.uid }); } it.left--; ev?.push({ t: "burn", uid: it.uid }); if (it.left <= 0) { tear(s, it, ev); if (ended(s, ev)) return; } }
   for (const it of s.row) if (it.wet) it.wet--;
   if (dusk) return; ev?.push({ t: "morning" }); morning(s, 0, ev);
 }
